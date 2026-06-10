@@ -1,0 +1,1468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FlowBoard — Collaborative Project Management</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  /* ── TOKENS ──────────────────────────────────────────── */
+  :root {
+    --bg:        #0d0f14;
+    --surface:   #161920;
+    --card:      #1e2230;
+    --border:    #2a2f3d;
+    --border2:   #353b4f;
+    --text:      #e8eaf0;
+    --muted:     #7a8099;
+    --accent:    #6c63ff;
+    --accent2:   #ff6584;
+    --green:     #3dd68c;
+    --amber:     #f5a623;
+    --red:       #ff4d6a;
+    --blue:      #4db8ff;
+    --font:      'Inter', sans-serif;
+    --mono:      'JetBrains Mono', monospace;
+    --r:         10px;
+    --r2:        6px;
+    --shadow:    0 4px 24px rgba(0,0,0,.45);
+    --transition: 0.18s ease;
+  }
+
+  /* ── RESET ───────────────────────────────────────────── */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; font-family: var(--font); background: var(--bg); color: var(--text); overflow: hidden; }
+  button { cursor: pointer; font-family: inherit; border: none; background: none; }
+  input, textarea { font-family: inherit; }
+  a { color: inherit; text-decoration: none; }
+  ul { list-style: none; }
+
+  /* ── SCROLLBAR ───────────────────────────────────────── */
+  ::-webkit-scrollbar { width: 5px; height: 5px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 99px; }
+
+  /* ── UTILITY ─────────────────────────────────────────── */
+  .hidden { display: none !important; }
+  .flex { display: flex; }
+  .flex-col { display: flex; flex-direction: column; }
+  .items-center { align-items: center; }
+  .gap-2 { gap: 8px; }
+  .gap-3 { gap: 12px; }
+  .f1 { flex: 1; }
+  .bold { font-weight: 600; }
+  .muted { color: var(--muted); }
+  .small { font-size: 12px; }
+  .mono { font-family: var(--mono); }
+
+  /* ── AUTH SCREEN ─────────────────────────────────────── */
+  #auth-screen {
+    position: fixed; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(ellipse 80% 60% at 50% 0%, rgba(108,99,255,.18) 0%, transparent 70%), var(--bg);
+    z-index: 1000;
+  }
+  .auth-box {
+    width: 420px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 40px;
+    box-shadow: var(--shadow);
+  }
+  .auth-logo {
+    display: flex; align-items: center; gap: 10px;
+    margin-bottom: 32px;
+  }
+  .auth-logo .logo-icon {
+    width: 38px; height: 38px;
+    background: var(--accent);
+    border-radius: 10px;
+    display: grid; place-items: center;
+    font-size: 20px;
+  }
+  .auth-logo span { font-size: 22px; font-weight: 700; letter-spacing: -.5px; }
+  .auth-tabs { display: flex; gap: 0; margin-bottom: 28px; background: var(--card); border-radius: var(--r2); padding: 4px; }
+  .auth-tab {
+    flex: 1; padding: 8px 0; font-size: 14px; font-weight: 500;
+    border-radius: var(--r2); color: var(--muted); transition: var(--transition);
+  }
+  .auth-tab.active { background: var(--accent); color: #fff; }
+  .field { margin-bottom: 16px; }
+  .field label { display: block; font-size: 12px; font-weight: 500; color: var(--muted); margin-bottom: 6px; letter-spacing: .4px; text-transform: uppercase; }
+  .field input {
+    width: 100%; padding: 10px 14px;
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: var(--r2); color: var(--text); font-size: 14px;
+    outline: none; transition: var(--transition);
+  }
+  .field input:focus { border-color: var(--accent); }
+  .btn-primary {
+    width: 100%; padding: 11px;
+    background: var(--accent); color: #fff;
+    border-radius: var(--r2); font-size: 14px; font-weight: 600;
+    transition: var(--transition); margin-top: 4px;
+  }
+  .btn-primary:hover { background: #7c74ff; }
+  .auth-divider { text-align: center; font-size: 12px; color: var(--muted); margin: 16px 0; }
+  .quick-login-btns { display: flex; flex-direction: column; gap: 8px; }
+  .quick-btn {
+    width: 100%; padding: 10px;
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: var(--r2); font-size: 13px; color: var(--text);
+    transition: var(--transition); text-align: center;
+  }
+  .quick-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .auth-error { color: var(--red); font-size: 13px; margin-top: 8px; min-height: 18px; }
+
+  /* ── APP SHELL ───────────────────────────────────────── */
+  #app { height: 100vh; display: flex; flex-direction: column; }
+
+  /* ── TOP NAV ─────────────────────────────────────────── */
+  .topnav {
+    height: 56px; flex-shrink: 0;
+    display: flex; align-items: center; gap: 0;
+    padding: 0 20px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    z-index: 100;
+  }
+  .nav-logo { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 16px; margin-right: 24px; }
+  .nav-logo .logo-dot { width: 28px; height: 28px; background: var(--accent); border-radius: 7px; display: grid; place-items: center; font-size: 14px; }
+  .nav-tabs { display: flex; gap: 4px; }
+  .nav-tab {
+    padding: 6px 14px; border-radius: var(--r2);
+    font-size: 13px; font-weight: 500; color: var(--muted);
+    transition: var(--transition);
+  }
+  .nav-tab:hover { color: var(--text); background: var(--card); }
+  .nav-tab.active { color: var(--text); background: var(--card); }
+  .nav-right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+  .nav-btn {
+    padding: 7px 14px; border-radius: var(--r2);
+    font-size: 13px; font-weight: 500;
+    background: var(--accent); color: #fff;
+    transition: var(--transition);
+  }
+  .nav-btn:hover { background: #7c74ff; }
+  .notif-btn {
+    position: relative; width: 34px; height: 34px;
+    display: grid; place-items: center;
+    border-radius: var(--r2); color: var(--muted);
+    transition: var(--transition);
+  }
+  .notif-btn:hover { background: var(--card); color: var(--text); }
+  .notif-badge {
+    position: absolute; top: 4px; right: 4px;
+    width: 8px; height: 8px; background: var(--red);
+    border-radius: 50%; border: 2px solid var(--surface);
+  }
+  .avatar {
+    width: 32px; height: 32px; border-radius: 50%;
+    display: grid; place-items: center;
+    font-size: 13px; font-weight: 700;
+    cursor: pointer; flex-shrink: 0;
+  }
+
+  /* ── MAIN LAYOUT ─────────────────────────────────────── */
+  .main-layout { flex: 1; display: flex; overflow: hidden; }
+
+  /* ── SIDEBAR ─────────────────────────────────────────── */
+  .sidebar {
+    width: 236px; flex-shrink: 0;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    overflow-y: auto;
+    display: flex; flex-direction: column;
+    padding: 16px 10px;
+  }
+  .sidebar-section-label {
+    font-size: 10px; font-weight: 600; color: var(--muted);
+    letter-spacing: 1px; text-transform: uppercase;
+    padding: 0 8px 8px;
+  }
+  .sidebar-item {
+    display: flex; align-items: center; gap: 8px;
+    padding: 8px 10px; border-radius: var(--r2);
+    font-size: 13px; font-weight: 500; color: var(--muted);
+    cursor: pointer; transition: var(--transition); margin-bottom: 2px;
+  }
+  .sidebar-item:hover { background: var(--card); color: var(--text); }
+  .sidebar-item.active { background: rgba(108,99,255,.15); color: var(--accent); }
+  .sidebar-item .icon { font-size: 15px; width: 20px; text-align: center; }
+  .sidebar-item .badge {
+    margin-left: auto; font-size: 10px; font-weight: 700;
+    background: var(--accent); color: #fff;
+    padding: 1px 6px; border-radius: 99px;
+  }
+  .sidebar-divider { height: 1px; background: var(--border); margin: 10px 0; }
+  .project-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .sidebar-add-btn {
+    display: flex; align-items: center; gap: 8px;
+    padding: 8px 10px; border-radius: var(--r2);
+    font-size: 13px; color: var(--muted);
+    cursor: pointer; transition: var(--transition); width: 100%;
+  }
+  .sidebar-add-btn:hover { color: var(--accent); }
+
+  /* ── VIEWS ───────────────────────────────────────────── */
+  .view { flex: 1; overflow: hidden; display: flex; flex-direction: column; }
+
+  /* ── DASHBOARD ───────────────────────────────────────── */
+  #view-dashboard { padding: 28px; overflow-y: auto; }
+  .page-header { margin-bottom: 28px; }
+  .page-title { font-size: 22px; font-weight: 700; letter-spacing: -.4px; margin-bottom: 4px; }
+  .page-sub { font-size: 13px; color: var(--muted); }
+  .stats-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 28px; }
+  .stat-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--r); padding: 18px 20px;
+  }
+  .stat-label { font-size: 11px; color: var(--muted); font-weight: 500; text-transform: uppercase; letter-spacing: .5px; margin-bottom: 8px; }
+  .stat-value { font-size: 28px; font-weight: 700; font-family: var(--mono); letter-spacing: -1px; }
+  .stat-sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .accent-text { color: var(--accent); }
+  .green-text { color: var(--green); }
+  .amber-text { color: var(--amber); }
+  .red-text { color: var(--red); }
+  .dash-grid { display: grid; grid-template-columns: 1fr 320px; gap: 20px; }
+  .section-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--r); padding: 20px;
+  }
+  .section-title { font-size: 14px; font-weight: 600; margin-bottom: 16px; display: flex; align-items: center; justify-content: space-between; }
+  .task-row {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 0; border-bottom: 1px solid var(--border);
+  }
+  .task-row:last-child { border-bottom: none; }
+  .task-check {
+    width: 18px; height: 18px; border-radius: 50%;
+    border: 2px solid var(--border2); flex-shrink: 0;
+    display: grid; place-items: center; cursor: pointer;
+    transition: var(--transition);
+  }
+  .task-check.done { background: var(--green); border-color: var(--green); }
+  .task-check.done::after { content: '✓'; font-size: 10px; color: #fff; }
+  .task-text { font-size: 13px; flex: 1; }
+  .task-text.done { text-decoration: line-through; color: var(--muted); }
+  .tag {
+    font-size: 10px; font-weight: 600; padding: 2px 7px; border-radius: 99px;
+    letter-spacing: .3px;
+  }
+  .tag-purple { background: rgba(108,99,255,.2); color: var(--accent); }
+  .tag-green  { background: rgba(61,214,140,.2); color: var(--green); }
+  .tag-amber  { background: rgba(245,166,35,.2); color: var(--amber); }
+  .tag-red    { background: rgba(255,77,106,.2); color: var(--red); }
+  .tag-blue   { background: rgba(77,184,255,.2); color: var(--blue); }
+  .notif-item { display: flex; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .notif-item:last-child { border-bottom: none; }
+  .notif-icon { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; flex-shrink: 0; font-size: 14px; }
+  .notif-body { flex: 1; }
+  .notif-text { font-size: 12px; line-height: 1.5; }
+  .notif-time { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .unread-dot { width: 6px; height: 6px; background: var(--accent); border-radius: 50%; margin-top: 5px; flex-shrink: 0; }
+
+  /* ── BOARD VIEW ──────────────────────────────────────── */
+  #view-board { flex: 1; overflow: hidden; display: flex; flex-direction: column; }
+  .board-topbar {
+    padding: 16px 24px 0;
+    display: flex; align-items: center; gap: 12px;
+    flex-shrink: 0;
+  }
+  .board-title { font-size: 18px; font-weight: 700; letter-spacing: -.3px; }
+  .board-meta { font-size: 12px; color: var(--muted); }
+  .board-actions { margin-left: auto; display: flex; gap: 8px; }
+  .btn-ghost {
+    padding: 7px 12px; border-radius: var(--r2);
+    font-size: 12px; font-weight: 500; color: var(--muted);
+    border: 1px solid var(--border); transition: var(--transition);
+  }
+  .btn-ghost:hover { border-color: var(--border2); color: var(--text); }
+  .btn-sm {
+    padding: 7px 13px; border-radius: var(--r2);
+    font-size: 12px; font-weight: 600;
+    background: var(--accent); color: #fff; transition: var(--transition);
+  }
+  .btn-sm:hover { background: #7c74ff; }
+  .member-stack { display: flex; }
+  .member-avatar {
+    width: 28px; height: 28px; border-radius: 50%;
+    border: 2px solid var(--surface);
+    display: grid; place-items: center;
+    font-size: 11px; font-weight: 700;
+    margin-left: -6px;
+  }
+  .member-avatar:first-child { margin-left: 0; }
+  .board-columns {
+    flex: 1; display: flex; gap: 14px;
+    padding: 16px 24px 24px;
+    overflow-x: auto; overflow-y: hidden;
+    align-items: flex-start;
+  }
+  .column {
+    width: 280px; flex-shrink: 0;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--r);
+    display: flex; flex-direction: column;
+    max-height: 100%;
+  }
+  .col-header {
+    padding: 14px 14px 10px;
+    display: flex; align-items: center; gap: 8px;
+    flex-shrink: 0;
+  }
+  .col-indicator { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+  .col-title { font-size: 13px; font-weight: 600; flex: 1; }
+  .col-count {
+    font-size: 11px; font-weight: 600; font-family: var(--mono);
+    background: var(--card); color: var(--muted);
+    padding: 1px 7px; border-radius: 99px;
+  }
+  .col-menu { padding: 4px; border-radius: var(--r2); color: var(--muted); font-size: 16px; transition: var(--transition); }
+  .col-menu:hover { background: var(--card); color: var(--text); }
+  .col-cards { padding: 0 10px; overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 8px; }
+  .task-card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: var(--r2); padding: 12px;
+    cursor: pointer; transition: var(--transition);
+    position: relative;
+  }
+  .task-card:hover { border-color: var(--border2); transform: translateY(-1px); box-shadow: 0 6px 18px rgba(0,0,0,.35); }
+  .task-card:active { transform: translateY(0); }
+  .task-card-title { font-size: 13px; font-weight: 500; margin-bottom: 8px; line-height: 1.4; }
+  .task-card-tags { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 8px; }
+  .task-card-footer { display: flex; align-items: center; gap: 6px; }
+  .task-card-assignee { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 10px; font-weight: 700; }
+  .task-card-due { font-size: 11px; color: var(--muted); margin-left: auto; font-family: var(--mono); }
+  .task-card-due.overdue { color: var(--red); }
+  .task-card-comments { font-size: 11px; color: var(--muted); display: flex; align-items: center; gap: 3px; }
+  .priority-bar { position: absolute; left: 0; top: 0; bottom: 0; width: 3px; border-radius: var(--r2) 0 0 var(--r2); }
+  .col-add-btn {
+    margin: 8px 10px; padding: 8px;
+    border: 1px dashed var(--border); border-radius: var(--r2);
+    font-size: 12px; color: var(--muted);
+    transition: var(--transition); text-align: center; width: calc(100% - 20px);
+  }
+  .col-add-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .add-column-btn {
+    width: 250px; flex-shrink: 0;
+    height: 52px;
+    background: var(--surface); border: 1px dashed var(--border);
+    border-radius: var(--r); display: grid; place-items: center;
+    font-size: 13px; color: var(--muted);
+    cursor: pointer; transition: var(--transition); align-self: flex-start;
+  }
+  .add-column-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* ── TASK MODAL ──────────────────────────────────────── */
+  .modal-overlay {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,.65);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 500; backdrop-filter: blur(3px);
+  }
+  .task-modal {
+    width: 740px; max-height: 88vh;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    display: flex; flex-direction: column;
+    overflow: hidden;
+    box-shadow: var(--shadow);
+  }
+  .modal-header {
+    padding: 20px 24px 0;
+    display: flex; align-items: flex-start; gap: 12px;
+    flex-shrink: 0;
+  }
+  .modal-close {
+    margin-left: auto; width: 30px; height: 30px;
+    display: grid; place-items: center;
+    border-radius: var(--r2); color: var(--muted);
+    font-size: 18px; transition: var(--transition);
+  }
+  .modal-close:hover { background: var(--card); color: var(--text); }
+  .modal-title-input {
+    background: transparent; border: none; outline: none;
+    font-size: 18px; font-weight: 700; color: var(--text);
+    width: 100%; resize: none; line-height: 1.3;
+  }
+  .modal-body {
+    display: grid; grid-template-columns: 1fr 220px;
+    gap: 0; flex: 1; overflow: hidden;
+  }
+  .modal-main { padding: 20px 24px; overflow-y: auto; border-right: 1px solid var(--border); }
+  .modal-sidebar { padding: 20px; overflow-y: auto; }
+  .modal-label { font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; margin-bottom: 8px; }
+  .modal-desc {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: var(--r2); padding: 10px 12px;
+    font-size: 13px; color: var(--text); min-height: 80px;
+    resize: vertical; outline: none; width: 100%;
+    line-height: 1.5;
+  }
+  .modal-desc:focus { border-color: var(--accent); }
+  .meta-row { margin-bottom: 16px; }
+  .assignee-row { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 4px; }
+  .assignee-chip {
+    display: flex; align-items: center; gap: 6px;
+    padding: 4px 10px 4px 6px;
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 99px; font-size: 12px;
+  }
+  .assignee-chip .av { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 9px; font-weight: 700; }
+  .add-chip {
+    padding: 4px 10px;
+    background: transparent; border: 1px dashed var(--border);
+    border-radius: 99px; font-size: 12px; color: var(--muted);
+    cursor: pointer; transition: var(--transition);
+  }
+  .add-chip:hover { border-color: var(--accent); color: var(--accent); }
+  .status-select {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: var(--r2); padding: 7px 10px;
+    font-size: 13px; color: var(--text); outline: none; width: 100%;
+    cursor: pointer;
+  }
+  .status-select:focus { border-color: var(--accent); }
+  .priority-row { display: flex; gap: 6px; }
+  .priority-opt {
+    flex: 1; padding: 6px 0; text-align: center;
+    font-size: 11px; font-weight: 600;
+    border: 1px solid var(--border); border-radius: var(--r2);
+    cursor: pointer; transition: var(--transition); color: var(--muted);
+  }
+  .priority-opt:hover { border-color: var(--border2); color: var(--text); }
+  .priority-opt.selected-low { border-color: var(--green); color: var(--green); background: rgba(61,214,140,.08); }
+  .priority-opt.selected-med { border-color: var(--amber); color: var(--amber); background: rgba(245,166,35,.08); }
+  .priority-opt.selected-high { border-color: var(--red); color: var(--red); background: rgba(255,77,106,.08); }
+  .comment-section { margin-top: 20px; }
+  .comment-list { display: flex; flex-direction: column; gap: 12px; margin-bottom: 16px; }
+  .comment-item { display: flex; gap: 10px; }
+  .comment-body { flex: 1; }
+  .comment-meta { font-size: 11px; color: var(--muted); margin-bottom: 3px; }
+  .comment-text { font-size: 13px; line-height: 1.5; background: var(--card); padding: 8px 12px; border-radius: 0 var(--r2) var(--r2) var(--r2); }
+  .comment-input-row { display: flex; gap: 8px; }
+  .comment-input {
+    flex: 1; background: var(--card); border: 1px solid var(--border);
+    border-radius: var(--r2); padding: 9px 12px;
+    font-size: 13px; color: var(--text); outline: none;
+    transition: var(--transition);
+  }
+  .comment-input:focus { border-color: var(--accent); }
+  .comment-send {
+    padding: 9px 14px; background: var(--accent); color: #fff;
+    border-radius: var(--r2); font-size: 13px; font-weight: 600;
+    transition: var(--transition);
+  }
+  .comment-send:hover { background: #7c74ff; }
+
+  /* ── PROJECTS VIEW ───────────────────────────────────── */
+  #view-projects { padding: 28px; overflow-y: auto; }
+  .projects-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; margin-top: 24px; }
+  .project-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--r); padding: 20px;
+    cursor: pointer; transition: var(--transition);
+  }
+  .project-card:hover { border-color: var(--border2); transform: translateY(-2px); box-shadow: var(--shadow); }
+  .project-card-header { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 12px; }
+  .project-icon { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; font-size: 20px; }
+  .project-card-title { font-size: 15px; font-weight: 700; margin-bottom: 4px; }
+  .project-card-desc { font-size: 12px; color: var(--muted); line-height: 1.5; margin-bottom: 14px; }
+  .project-card-footer { display: flex; align-items: center; gap: 12px; }
+  .progress-bar-wrap { flex: 1; height: 4px; background: var(--border); border-radius: 99px; overflow: hidden; }
+  .progress-bar-fill { height: 100%; border-radius: 99px; background: var(--accent); transition: var(--transition); }
+  .progress-pct { font-size: 11px; color: var(--muted); font-family: var(--mono); }
+  .new-project-card {
+    background: transparent; border: 1px dashed var(--border);
+    border-radius: var(--r); padding: 20px;
+    cursor: pointer; transition: var(--transition);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    min-height: 160px; gap: 8px;
+  }
+  .new-project-card:hover { border-color: var(--accent); }
+  .new-project-card .plus { font-size: 28px; color: var(--muted); }
+  .new-project-card span { font-size: 13px; color: var(--muted); }
+
+  /* ── NOTIFICATIONS PANEL ─────────────────────────────── */
+  .notif-panel {
+    position: fixed; right: 16px; top: 64px;
+    width: 340px; max-height: 500px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--r); box-shadow: var(--shadow);
+    z-index: 300; display: flex; flex-direction: column;
+    overflow: hidden;
+  }
+  .notif-panel-header { padding: 14px 16px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+  .notif-panel-title { font-size: 14px; font-weight: 600; }
+  .notif-panel-list { overflow-y: auto; flex: 1; }
+  .notif-panel-item { padding: 12px 16px; border-bottom: 1px solid var(--border); display: flex; gap: 10px; cursor: pointer; transition: var(--transition); }
+  .notif-panel-item:hover { background: var(--card); }
+  .notif-panel-item.unread { background: rgba(108,99,255,.05); }
+  .notif-panel-body { flex: 1; }
+  .notif-panel-text { font-size: 12px; line-height: 1.5; color: var(--text); }
+  .notif-panel-time { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+  /* ── TOAST ───────────────────────────────────────────── */
+  .toast-container { position: fixed; bottom: 20px; right: 20px; z-index: 9999; display: flex; flex-direction: column; gap: 8px; }
+  .toast {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: var(--r2); padding: 12px 16px;
+    font-size: 13px; display: flex; align-items: center; gap: 8px;
+    box-shadow: var(--shadow); min-width: 240px;
+    animation: slideIn .2s ease;
+  }
+  .toast.success { border-left: 3px solid var(--green); }
+  .toast.info    { border-left: 3px solid var(--accent); }
+  .toast.warning { border-left: 3px solid var(--amber); }
+  @keyframes slideIn { from { transform: translateX(20px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+  /* ── CREATE MODAL ────────────────────────────────────── */
+  .create-modal {
+    width: 480px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 14px; padding: 28px;
+    box-shadow: var(--shadow);
+  }
+  .create-modal-title { font-size: 16px; font-weight: 700; margin-bottom: 20px; display: flex; align-items: center; justify-content: space-between; }
+  .create-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 20px; }
+  .btn-cancel {
+    padding: 8px 16px; border-radius: var(--r2);
+    font-size: 13px; color: var(--muted);
+    border: 1px solid var(--border); transition: var(--transition);
+  }
+  .btn-cancel:hover { color: var(--text); }
+  .ws-indicator {
+    display: flex; align-items: center; gap: 5px;
+    font-size: 11px; color: var(--green);
+    padding: 4px 10px; background: rgba(61,214,140,.08);
+    border: 1px solid rgba(61,214,140,.2); border-radius: 99px;
+  }
+  .ws-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1;} 50%{opacity:.4;} }
+
+  /* ── MEMBERS VIEW ────────────────────────────────────── */
+  #view-members { padding: 28px; overflow-y: auto; }
+  .members-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; margin-top: 24px; }
+  .member-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--r); padding: 20px; text-align: center;
+  }
+  .member-card .big-av { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; font-size: 20px; font-weight: 700; margin: 0 auto 12px; }
+  .member-card-name { font-size: 14px; font-weight: 600; margin-bottom: 2px; }
+  .member-card-role { font-size: 12px; color: var(--muted); margin-bottom: 12px; }
+  .member-card-stats { display: flex; gap: 0; border-top: 1px solid var(--border); padding-top: 12px; }
+  .member-stat { flex: 1; text-align: center; }
+  .member-stat-val { font-size: 16px; font-weight: 700; font-family: var(--mono); }
+  .member-stat-label { font-size: 10px; color: var(--muted); }
+
+  /* ── RESPONSIVE ──────────────────────────────────────── */
+  @media (max-width: 900px) {
+    .sidebar { width: 52px; }
+    .sidebar-item span, .sidebar-section-label, .sidebar-add-btn span { display: none; }
+    .sidebar-item { justify-content: center; }
+    .stats-row { grid-template-columns: repeat(2, 1fr); }
+    .dash-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ── AUTH SCREEN ──────────────────────────────────────── -->
+<div id="auth-screen">
+  <div class="auth-box">
+    <div class="auth-logo">
+      <div class="logo-icon">⚡</div>
+      <span>FlowBoard</span>
+    </div>
+    <div class="auth-tabs">
+      <button class="auth-tab active" onclick="switchAuthTab('login')">Sign In</button>
+      <button class="auth-tab" onclick="switchAuthTab('signup')">Create Account</button>
+    </div>
+
+    <div id="login-form">
+      <div class="field">
+        <label>Email</label>
+        <input type="email" id="login-email" placeholder="you@company.com" value="alex@flowboard.io">
+      </div>
+      <div class="field">
+        <label>Password</label>
+        <input type="password" id="login-password" placeholder="••••••••" value="password">
+      </div>
+      <button class="btn-primary" onclick="doLogin()">Sign In</button>
+      <div class="auth-divider">or continue as a demo user</div>
+      <div class="quick-login-btns">
+        <button class="quick-btn" onclick="quickLogin('Alex Chen','alex@flowboard.io','#6c63ff')">👤 Alex Chen — Product Lead</button>
+        <button class="quick-btn" onclick="quickLogin('Sara Kim','sara@flowboard.io','#ff6584')">👤 Sara Kim — Designer</button>
+        <button class="quick-btn" onclick="quickLogin('Marco Ruiz','marco@flowboard.io','#3dd68c')">👤 Marco Ruiz — Engineer</button>
+      </div>
+    </div>
+
+    <div id="signup-form" class="hidden">
+      <div class="field"><label>Full Name</label><input type="text" id="signup-name" placeholder="Your name"></div>
+      <div class="field"><label>Email</label><input type="email" id="signup-email" placeholder="you@company.com"></div>
+      <div class="field"><label>Password</label><input type="password" id="signup-password" placeholder="Min 8 characters"></div>
+      <button class="btn-primary" onclick="doSignup()">Create Account</button>
+    </div>
+    <div class="auth-error" id="auth-error"></div>
+  </div>
+</div>
+
+<!-- ── APP ──────────────────────────────────────────────── -->
+<div id="app" class="hidden">
+
+  <!-- TOP NAV -->
+  <nav class="topnav">
+    <div class="nav-logo">
+      <div class="nav-logo"><div class="logo-dot">⚡</div> FlowBoard</div>
+    </div>
+    <div class="nav-tabs">
+      <button class="nav-tab active" onclick="showView('dashboard')">Dashboard</button>
+      <button class="nav-tab" onclick="showView('projects')">Projects</button>
+      <button class="nav-tab" onclick="showView('board')">Board</button>
+      <button class="nav-tab" onclick="showView('members')">Team</button>
+    </div>
+    <div class="nav-right">
+      <div class="ws-indicator"><div class="ws-dot"></div> Live</div>
+      <button class="notif-btn" onclick="toggleNotifPanel()">
+        🔔
+        <div class="notif-badge" id="notif-badge"></div>
+      </button>
+      <button class="nav-btn" onclick="openCreateTask()">+ New Task</button>
+      <div class="avatar" id="user-avatar" onclick="doLogout()" title="Click to sign out"></div>
+    </div>
+  </nav>
+
+  <!-- MAIN LAYOUT -->
+  <div class="main-layout">
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+      <div class="sidebar-section-label">Navigation</div>
+      <div class="sidebar-item active" onclick="showView('dashboard')"><span class="icon">🏠</span><span>Dashboard</span></div>
+      <div class="sidebar-item" onclick="showView('projects')"><span class="icon">📁</span><span>Projects</span></div>
+      <div class="sidebar-item" onclick="showView('board')"><span class="icon">📋</span><span>Board</span></div>
+      <div class="sidebar-item" onclick="showView('members')"><span class="icon">👥</span><span>Team</span></div>
+      <div class="sidebar-divider"></div>
+      <div class="sidebar-section-label">Projects</div>
+      <div id="sidebar-projects"></div>
+      <button class="sidebar-add-btn" onclick="openCreateProject()">
+        <span class="icon">＋</span><span>New Project</span>
+      </button>
+    </aside>
+
+    <!-- VIEWS -->
+    <main style="flex:1;overflow:hidden;display:flex;flex-direction:column;">
+
+      <!-- DASHBOARD -->
+      <div id="view-dashboard" class="view">
+        <div class="page-header">
+          <div class="page-title" id="dash-greeting">Good morning 👋</div>
+          <div class="page-sub">Here's what's happening with your projects today.</div>
+        </div>
+        <div class="stats-row" id="stats-row"></div>
+        <div class="dash-grid">
+          <div class="section-card">
+            <div class="section-title">My Tasks <span class="tag tag-purple" id="my-tasks-count">0</span></div>
+            <ul id="my-tasks-list"></ul>
+          </div>
+          <div class="section-card">
+            <div class="section-title">Activity Feed</div>
+            <div id="activity-feed"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- PROJECTS -->
+      <div id="view-projects" class="view hidden">
+        <div class="page-header">
+          <div class="page-title">Projects</div>
+          <div class="page-sub">All collaborative workspaces</div>
+        </div>
+        <div class="projects-grid" id="projects-grid"></div>
+      </div>
+
+      <!-- BOARD -->
+      <div id="view-board" class="view hidden">
+        <div class="board-topbar">
+          <div>
+            <div class="board-title" id="board-title">Project Board</div>
+            <div class="board-meta" id="board-meta"></div>
+          </div>
+          <div class="member-stack" id="board-members"></div>
+          <div class="board-actions">
+            <button class="btn-ghost">🔍 Filter</button>
+            <button class="btn-ghost">↕ Sort</button>
+            <button class="btn-sm" onclick="openCreateTask()">+ Add Task</button>
+          </div>
+        </div>
+        <div class="board-columns" id="board-columns"></div>
+      </div>
+
+      <!-- MEMBERS -->
+      <div id="view-members" class="view hidden">
+        <div class="page-header">
+          <div class="page-title">Team Members</div>
+          <div class="page-sub">Everyone on FlowBoard</div>
+        </div>
+        <div class="members-grid" id="members-grid"></div>
+      </div>
+
+    </main>
+  </div>
+</div>
+
+<!-- ── NOTIFICATIONS PANEL ──────────────────────────────── -->
+<div class="notif-panel hidden" id="notif-panel">
+  <div class="notif-panel-header">
+    <span class="notif-panel-title">Notifications</span>
+    <button class="small muted" onclick="markAllRead()">Mark all read</button>
+  </div>
+  <div class="notif-panel-list" id="notif-panel-list"></div>
+</div>
+
+<!-- ── TASK MODAL ───────────────────────────────────────── -->
+<div class="modal-overlay hidden" id="task-modal-overlay" onclick="closeTaskModal(event)">
+  <div class="task-modal" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <textarea class="modal-title-input" id="modal-title" rows="1" placeholder="Task title…"></textarea>
+      <button class="modal-close" onclick="closeTaskModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="modal-main">
+        <div class="modal-label" style="margin-top:4px;">Description</div>
+        <textarea class="modal-desc" id="modal-desc" placeholder="Add a description…"></textarea>
+
+        <div class="comment-section">
+          <div class="modal-label">Comments</div>
+          <div class="comment-list" id="comment-list"></div>
+          <div class="comment-input-row">
+            <input class="comment-input" id="comment-input" placeholder="Write a comment…" onkeydown="if(event.key==='Enter')addComment()">
+            <button class="comment-send" onclick="addComment()">Send</button>
+          </div>
+        </div>
+      </div>
+      <div class="modal-sidebar">
+        <div class="meta-row">
+          <div class="modal-label">Status</div>
+          <select class="status-select" id="modal-status" onchange="updateTaskStatus()">
+            <option value="todo">To Do</option>
+            <option value="inprogress">In Progress</option>
+            <option value="review">In Review</option>
+            <option value="done">Done</option>
+          </select>
+        </div>
+        <div class="meta-row">
+          <div class="modal-label">Priority</div>
+          <div class="priority-row">
+            <button class="priority-opt" data-p="low" onclick="setPriority('low')">Low</button>
+            <button class="priority-opt" data-p="med" onclick="setPriority('med')">Med</button>
+            <button class="priority-opt" data-p="high" onclick="setPriority('high')">High</button>
+          </div>
+        </div>
+        <div class="meta-row">
+          <div class="modal-label">Assignees</div>
+          <div class="assignee-row" id="modal-assignees"></div>
+        </div>
+        <div class="meta-row">
+          <div class="modal-label">Due Date</div>
+          <input type="date" class="status-select" id="modal-due" onchange="updateTaskDue()">
+        </div>
+        <div class="meta-row">
+          <div class="modal-label">Labels</div>
+          <div style="display:flex;gap:4px;flex-wrap:wrap;" id="modal-labels"></div>
+        </div>
+        <div class="meta-row" style="margin-top:20px;">
+          <button class="btn-ghost" style="width:100%;color:var(--red);border-color:rgba(255,77,106,.3);" onclick="deleteTask()">🗑 Delete Task</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── CREATE TASK MODAL ────────────────────────────────── -->
+<div class="modal-overlay hidden" id="create-task-overlay" onclick="closeCreateTask(event)">
+  <div class="create-modal" onclick="event.stopPropagation()">
+    <div class="create-modal-title">New Task <button class="modal-close" onclick="closeCreateTask()">✕</button></div>
+    <div class="field"><label>Title</label><input type="text" id="ct-title" placeholder="What needs to be done?"></div>
+    <div class="field"><label>Project</label>
+      <select class="status-select" id="ct-project"></select>
+    </div>
+    <div class="field"><label>Column</label>
+      <select class="status-select" id="ct-column">
+        <option value="todo">To Do</option>
+        <option value="inprogress">In Progress</option>
+        <option value="review">In Review</option>
+        <option value="done">Done</option>
+      </select>
+    </div>
+    <div class="field"><label>Priority</label>
+      <select class="status-select" id="ct-priority">
+        <option value="low">Low</option>
+        <option value="med">Medium</option>
+        <option value="high">High</option>
+      </select>
+    </div>
+    <div class="field"><label>Due Date</label><input type="date" id="ct-due" class="status-select"></div>
+    <div class="create-actions">
+      <button class="btn-cancel" onclick="closeCreateTask()">Cancel</button>
+      <button class="btn-sm" onclick="submitCreateTask()">Create Task</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── CREATE PROJECT MODAL ─────────────────────────────── -->
+<div class="modal-overlay hidden" id="create-project-overlay" onclick="closeCreateProject(event)">
+  <div class="create-modal" onclick="event.stopPropagation()">
+    <div class="create-modal-title">New Project <button class="modal-close" onclick="closeCreateProject()">✕</button></div>
+    <div class="field"><label>Project Name</label><input type="text" id="cp-name" placeholder="e.g. Website Redesign"></div>
+    <div class="field"><label>Description</label><textarea class="modal-desc" id="cp-desc" placeholder="What is this project about?" style="min-height:60px;"></textarea></div>
+    <div class="field"><label>Color</label>
+      <div style="display:flex;gap:8px;margin-top:4px;" id="cp-colors">
+        <div class="color-swatch" style="width:24px;height:24px;border-radius:6px;background:#6c63ff;cursor:pointer;border:2px solid #fff;" data-c="#6c63ff" onclick="selectColor('#6c63ff',this)"></div>
+        <div class="color-swatch" style="width:24px;height:24px;border-radius:6px;background:#ff6584;cursor:pointer;" data-c="#ff6584" onclick="selectColor('#ff6584',this)"></div>
+        <div class="color-swatch" style="width:24px;height:24px;border-radius:6px;background:#3dd68c;cursor:pointer;" data-c="#3dd68c" onclick="selectColor('#3dd68c',this)"></div>
+        <div class="color-swatch" style="width:24px;height:24px;border-radius:6px;background:#f5a623;cursor:pointer;" data-c="#f5a623" onclick="selectColor('#f5a623',this)"></div>
+        <div class="color-swatch" style="width:24px;height:24px;border-radius:6px;background:#4db8ff;cursor:pointer;" data-c="#4db8ff" onclick="selectColor('#4db8ff',this)"></div>
+      </div>
+    </div>
+    <div class="create-actions">
+      <button class="btn-cancel" onclick="closeCreateProject()">Cancel</button>
+      <button class="btn-sm" onclick="submitCreateProject()">Create Project</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── TOAST CONTAINER ──────────────────────────────────── -->
+<div class="toast-container" id="toast-container"></div>
+
+<script>
+/* ═══════════════════════════════════════════════════
+   STATE
+═══════════════════════════════════════════════════ */
+let state = {
+  currentUser: null,
+  activeView: 'dashboard',
+  activeProject: null,
+  editingTaskId: null,
+  selectedColor: '#6c63ff',
+
+  users: [
+    { id:'u1', name:'Alex Chen',  email:'alex@flowboard.io',  color:'#6c63ff', role:'Product Lead' },
+    { id:'u2', name:'Sara Kim',   email:'sara@flowboard.io',  color:'#ff6584', role:'Designer'     },
+    { id:'u3', name:'Marco Ruiz', email:'marco@flowboard.io', color:'#3dd68c', role:'Engineer'     },
+    { id:'u4', name:'Priya Nair', email:'priya@flowboard.io', color:'#f5a623', role:'QA Engineer'  },
+  ],
+
+  projects: [
+    { id:'p1', name:'Website Redesign',  desc:'Revamp the company site with new branding', color:'#6c63ff', icon:'🎨', tasks:['t1','t2','t3','t4','t5'] },
+    { id:'p2', name:'Mobile App v2',     desc:'Rebuild mobile app with improved UX',       color:'#ff6584', icon:'📱', tasks:['t6','t7','t8'] },
+    { id:'p3', name:'API Integration',   desc:'Connect third-party services via REST API', color:'#3dd68c', icon:'🔌', tasks:['t9','t10'] },
+  ],
+
+  tasks: {
+    t1:  { id:'t1',  title:'Design new homepage hero section',    desc:'Create wireframes and high-fidelity mockups for the hero.', status:'inprogress', priority:'high', project:'p1', assignees:['u2'], due:'2026-06-20', labels:['design','ux'],    comments:[ {id:'c1',user:'u1',text:'Looks great! Can we add a CTA button?',time:'2h ago'}, {id:'c2',user:'u2',text:'Sure, adding it now.',time:'1h ago'} ] },
+    t2:  { id:'t2',  title:'Implement responsive navigation',      desc:'Build a mobile-first nav component in React.',            status:'todo',       priority:'med', project:'p1', assignees:['u3'], due:'2026-06-25', labels:['frontend'],          comments:[] },
+    t3:  { id:'t3',  title:'Write SEO meta tags',                  desc:'Add meta titles, descriptions and og tags.',              status:'todo',       priority:'low', project:'p1', assignees:['u1'], due:'2026-06-28', labels:['seo'],               comments:[] },
+    t4:  { id:'t4',  title:'Accessibility audit',                  desc:'Run WCAG compliance checks on all pages.',                status:'review',     priority:'high', project:'p1', assignees:['u4','u2'], due:'2026-06-15', labels:['a11y','qa'],  comments:[ {id:'c3',user:'u4',text:'Found 3 contrast issues on mobile.',time:'4h ago'} ] },
+    t5:  { id:'t5',  title:'Deploy to staging',                    desc:'Push latest build to the staging environment.',           status:'done',       priority:'low', project:'p1', assignees:['u3'], due:'2026-06-10', labels:['devops'],            comments:[] },
+    t6:  { id:'t6',  title:'Redesign onboarding flow',             desc:'Simplify the 7-step onboarding to 3 steps.',              status:'inprogress', priority:'high', project:'p2', assignees:['u2','u1'], due:'2026-06-22', labels:['ux','mobile'], comments:[] },
+    t7:  { id:'t7',  title:'Fix login crash on iOS 17',            desc:'App crashes after biometric auth on newer iPhones.',      status:'todo',       priority:'high', project:'p2', assignees:['u3'], due:'2026-06-12', labels:['bug','mobile'],     comments:[ {id:'c4',user:'u3',text:'Reproduced on iPhone 15. Working on a fix.',time:'30m ago'} ] },
+    t8:  { id:'t8',  title:'Push notification setup',              desc:'Integrate Firebase Cloud Messaging.',                     status:'review',     priority:'med', project:'p2', assignees:['u3','u4'], due:'2026-06-30', labels:['backend'],     comments:[] },
+    t9:  { id:'t9',  title:'OAuth 2.0 integration',                desc:'Implement OAuth flow with Google and GitHub.',             status:'done',       priority:'high', project:'p3', assignees:['u3'], due:'2026-06-08', labels:['auth','api'],       comments:[] },
+    t10: { id:'t10', title:'Rate limiting middleware',             desc:'Add rate limiting to all public API endpoints.',          status:'inprogress', priority:'med', project:'p3', assignees:['u3','u1'], due:'2026-06-18', labels:['api','security'], comments:[] },
+  },
+
+  notifications: [
+    { id:'n1', text:'Sara Kim commented on "Design new homepage hero section"', time:'2h ago', read:false, icon:'💬', color:'#ff6584' },
+    { id:'n2', text:'Marco Ruiz moved "Fix login crash on iOS 17" to In Progress', time:'3h ago', read:false, icon:'🔀', color:'#3dd68c' },
+    { id:'n3', text:'You were assigned to "Rate limiting middleware"', time:'5h ago', read:false, icon:'📌', color:'#6c63ff' },
+    { id:'n4', text:'Priya Nair completed "Accessibility audit" review', time:'1d ago', read:true, icon:'✅', color:'#f5a623' },
+    { id:'n5', text:'New project "API Integration" was created', time:'2d ago', read:true, icon:'📁', color:'#4db8ff' },
+  ],
+
+  columns: [
+    { id:'todo',       label:'To Do',       color:'#7a8099' },
+    { id:'inprogress', label:'In Progress', color:'#6c63ff' },
+    { id:'review',     label:'In Review',   color:'#f5a623' },
+    { id:'done',       label:'Done',        color:'#3dd68c' },
+  ]
+};
+
+/* ═══════════════════════════════════════════════════
+   AUTH
+═══════════════════════════════════════════════════ */
+function switchAuthTab(tab) {
+  document.querySelectorAll('.auth-tab').forEach((b,i) => b.classList.toggle('active', (tab==='login'&&i===0)||(tab==='signup'&&i===1)));
+  document.getElementById('login-form').classList.toggle('hidden', tab!=='login');
+  document.getElementById('signup-form').classList.toggle('hidden', tab!=='signup');
+  document.getElementById('auth-error').textContent = '';
+}
+
+function doLogin() {
+  const email = document.getElementById('login-email').value.trim();
+  const pass  = document.getElementById('login-password').value;
+  if (!email) return setAuthError('Please enter an email.');
+  if (!pass)  return setAuthError('Please enter a password.');
+  const user = state.users.find(u => u.email === email) || { id:'u_new', name: email.split('@')[0], email, color:'#6c63ff', role:'Member' };
+  loginAs(user);
+}
+
+function doSignup() {
+  const name  = document.getElementById('signup-name').value.trim();
+  const email = document.getElementById('signup-email').value.trim();
+  const pass  = document.getElementById('signup-password').value;
+  if (!name)        return setAuthError('Please enter your name.');
+  if (!email)       return setAuthError('Please enter an email.');
+  if (pass.length < 8) return setAuthError('Password must be at least 8 characters.');
+  const user = { id: 'u_' + Date.now(), name, email, color: '#6c63ff', role: 'Member' };
+  state.users.push(user);
+  loginAs(user);
+  toast('Account created! Welcome, ' + name + ' 🎉', 'success');
+}
+
+function quickLogin(name, email, color) {
+  const user = state.users.find(u => u.email === email) || { id:'u_'+Date.now(), name, email, color, role:'Member' };
+  loginAs(user);
+}
+
+function loginAs(user) {
+  state.currentUser = user;
+  document.getElementById('auth-screen').classList.add('hidden');
+  document.getElementById('app').classList.remove('hidden');
+  const av = document.getElementById('user-avatar');
+  av.textContent   = user.name.charAt(0).toUpperCase();
+  av.style.background = user.color;
+  av.style.color = '#fff';
+  const hr = new Date().getHours();
+  const greeting = hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening';
+  document.getElementById('dash-greeting').textContent = greeting + ', ' + user.name.split(' ')[0] + ' 👋';
+  state.activeProject = state.projects[0].id;
+  renderAll();
+  startSimulatedWebSocket();
+  toast('Welcome back, ' + user.name + '!', 'success');
+}
+
+function doLogout() {
+  state.currentUser = null;
+  document.getElementById('app').classList.add('hidden');
+  document.getElementById('auth-screen').classList.remove('hidden');
+  toast('Signed out.', 'info');
+}
+
+function setAuthError(msg) { document.getElementById('auth-error').textContent = msg; }
+
+/* ═══════════════════════════════════════════════════
+   VIEW ROUTING
+═══════════════════════════════════════════════════ */
+function showView(v) {
+  state.activeView = v;
+  ['dashboard','projects','board','members'].forEach(name => {
+    document.getElementById('view-'+name).classList.toggle('hidden', name !== v);
+  });
+  document.querySelectorAll('.nav-tab, .sidebar-item').forEach(el => {
+    const text = el.textContent.toLowerCase().trim();
+    const match = text.includes(v) || (v==='board'&&text.includes('board')) || (v==='members'&&text.includes('team'));
+    el.classList.toggle('active', match);
+  });
+  if (v === 'board') renderBoard();
+  if (v === 'projects') renderProjects();
+  if (v === 'members') renderMembers();
+}
+
+/* ═══════════════════════════════════════════════════
+   RENDER ALL
+═══════════════════════════════════════════════════ */
+function renderAll() {
+  renderDashboard();
+  renderSidebar();
+  renderNotifBadge();
+  renderNotifPanel();
+}
+
+/* ═══════════════════════════════════════════════════
+   DASHBOARD
+═══════════════════════════════════════════════════ */
+function renderDashboard() {
+  const allTasks = Object.values(state.tasks);
+  const myTasks  = allTasks.filter(t => t.assignees.includes(state.currentUser?.id));
+  const done     = allTasks.filter(t => t.status === 'done').length;
+  const inprog   = allTasks.filter(t => t.status === 'inprogress').length;
+  const overdue  = allTasks.filter(t => t.due && new Date(t.due) < new Date() && t.status !== 'done').length;
+
+  document.getElementById('stats-row').innerHTML = `
+    <div class="stat-card"><div class="stat-label">Total Tasks</div><div class="stat-value accent-text">${allTasks.length}</div><div class="stat-sub">${state.projects.length} active projects</div></div>
+    <div class="stat-card"><div class="stat-label">In Progress</div><div class="stat-value" style="color:var(--accent)">${inprog}</div><div class="stat-sub">being worked on</div></div>
+    <div class="stat-card"><div class="stat-label">Completed</div><div class="stat-value green-text">${done}</div><div class="stat-sub">${Math.round(done/allTasks.length*100)}% completion rate</div></div>
+    <div class="stat-card"><div class="stat-label">Overdue</div><div class="stat-value ${overdue>0?'red-text':'green-text'}">${overdue}</div><div class="stat-sub">${overdue>0?'need attention':'all on track'}</div></div>
+  `;
+
+  document.getElementById('my-tasks-count').textContent = myTasks.length;
+  document.getElementById('my-tasks-list').innerHTML = myTasks.length === 0
+    ? '<li class="muted small" style="padding:12px 0;">No tasks assigned to you.</li>'
+    : myTasks.map(t => `
+      <li class="task-row" onclick="openTask('${t.id}')">
+        <div class="task-check ${t.status==='done'?'done':''}" onclick="event.stopPropagation();toggleDone('${t.id}')"></div>
+        <span class="task-text ${t.status==='done'?'done':''}">${t.title}</span>
+        <span class="tag tag-${priorityTag(t.priority)}">${t.priority}</span>
+      </li>`).join('');
+
+  const activities = [
+    ...state.notifications.slice(0,5).map(n => ({ icon: n.icon, color: n.color, text: n.text, time: n.time }))
+  ];
+  document.getElementById('activity-feed').innerHTML = activities.map(a => `
+    <div class="notif-item">
+      <div class="notif-icon" style="background:${a.color}22;">${a.icon}</div>
+      <div class="notif-body">
+        <div class="notif-text">${a.text}</div>
+        <div class="notif-time">${a.time}</div>
+      </div>
+    </div>`).join('');
+}
+
+function toggleDone(id) {
+  const t = state.tasks[id];
+  if (!t) return;
+  t.status = t.status === 'done' ? 'todo' : 'done';
+  renderDashboard();
+  renderBoard();
+  toast(t.status === 'done' ? `"${t.title}" marked complete ✓` : `"${t.title}" reopened`, 'success');
+}
+
+/* ═══════════════════════════════════════════════════
+   SIDEBAR
+═══════════════════════════════════════════════════ */
+function renderSidebar() {
+  document.getElementById('sidebar-projects').innerHTML = state.projects.map(p => `
+    <div class="sidebar-item ${state.activeProject===p.id?'active':''}" onclick="selectProject('${p.id}')">
+      <span class="project-dot" style="background:${p.color}"></span>
+      <span>${p.name}</span>
+    </div>`).join('');
+}
+
+function selectProject(id) {
+  state.activeProject = id;
+  renderSidebar();
+  showView('board');
+}
+
+/* ═══════════════════════════════════════════════════
+   BOARD
+═══════════════════════════════════════════════════ */
+function renderBoard() {
+  const project = state.projects.find(p => p.id === state.activeProject) || state.projects[0];
+  if (!project) return;
+  document.getElementById('board-title').textContent = project.name;
+  document.getElementById('board-meta').textContent = `${project.tasks.length} tasks · ${project.desc}`;
+
+  const members = [...new Set(project.tasks.flatMap(tid => (state.tasks[tid]||{}).assignees||[]))]
+    .map(uid => state.users.find(u => u.id === uid)).filter(Boolean);
+  document.getElementById('board-members').innerHTML = members.slice(0,5).map(u =>
+    `<div class="member-avatar" style="background:${u.color};color:#fff;" title="${u.name}">${u.name.charAt(0)}</div>`
+  ).join('');
+
+  const colsEl = document.getElementById('board-columns');
+  colsEl.innerHTML = state.columns.map(col => {
+    const colTasks = project.tasks.map(tid => state.tasks[tid]).filter(t => t && t.status === col.id);
+    return `
+      <div class="column">
+        <div class="col-header">
+          <div class="col-indicator" style="background:${col.color}"></div>
+          <span class="col-title">${col.label}</span>
+          <span class="col-count">${colTasks.length}</span>
+          <button class="col-menu">⋯</button>
+        </div>
+        <div class="col-cards" id="col-${col.id}">
+          ${colTasks.map(t => renderTaskCard(t)).join('')}
+        </div>
+        <button class="col-add-btn" onclick="openCreateTaskInCol('${col.id}')">+ Add task</button>
+      </div>`;
+  }).join('') + `<button class="add-column-btn" onclick="toast('Column management coming soon!','info')">+ Add column</button>`;
+}
+
+function renderTaskCard(t) {
+  const assignees = t.assignees.map(uid => state.users.find(u => u.id === uid)).filter(Boolean);
+  const isOverdue = t.due && new Date(t.due) < new Date() && t.status !== 'done';
+  const priColor = { low: 'var(--green)', med: 'var(--amber)', high: 'var(--red)' }[t.priority] || 'transparent';
+  return `
+    <div class="task-card" onclick="openTask('${t.id}')">
+      <div class="priority-bar" style="background:${priColor}"></div>
+      <div class="task-card-title">${t.title}</div>
+      ${t.labels.length ? `<div class="task-card-tags">${t.labels.map(l=>`<span class="tag tag-${labelColor(l)}">${l}</span>`).join('')}</div>` : ''}
+      <div class="task-card-footer">
+        ${assignees.map(u=>`<div class="task-card-assignee" style="background:${u.color};color:#fff;" title="${u.name}">${u.name.charAt(0)}</div>`).join('')}
+        ${t.comments.length ? `<span class="task-card-comments">💬 ${t.comments.length}</span>` : ''}
+        ${t.due ? `<span class="task-card-due ${isOverdue?'overdue':''}">${formatDate(t.due)}</span>` : ''}
+      </div>
+    </div>`;
+}
+
+/* ═══════════════════════════════════════════════════
+   PROJECTS
+═══════════════════════════════════════════════════ */
+function renderProjects() {
+  document.getElementById('projects-grid').innerHTML =
+    state.projects.map(p => {
+      const tasks = p.tasks.map(tid => state.tasks[tid]).filter(Boolean);
+      const done  = tasks.filter(t => t.status === 'done').length;
+      const pct   = tasks.length ? Math.round(done/tasks.length*100) : 0;
+      return `
+        <div class="project-card" onclick="selectProject('${p.id}')">
+          <div class="project-card-header">
+            <div class="project-icon" style="background:${p.color}22;">${p.icon}</div>
+            <span class="tag tag-purple">${tasks.length} tasks</span>
+          </div>
+          <div class="project-card-title">${p.name}</div>
+          <div class="project-card-desc">${p.desc}</div>
+          <div class="project-card-footer">
+            <div class="progress-bar-wrap"><div class="progress-bar-fill" style="width:${pct}%;background:${p.color}"></div></div>
+            <span class="progress-pct">${pct}%</span>
+          </div>
+        </div>`;
+    }).join('') +
+    `<div class="new-project-card" onclick="openCreateProject()">
+      <div class="plus">＋</div>
+      <span>New Project</span>
+    </div>`;
+}
+
+/* ═══════════════════════════════════════════════════
+   MEMBERS
+═══════════════════════════════════════════════════ */
+function renderMembers() {
+  document.getElementById('members-grid').innerHTML = state.users.map(u => {
+    const assigned = Object.values(state.tasks).filter(t => t.assignees.includes(u.id));
+    const done     = assigned.filter(t => t.status === 'done').length;
+    return `
+      <div class="member-card">
+        <div class="big-av" style="background:${u.color};color:#fff;">${u.name.charAt(0)}</div>
+        <div class="member-card-name">${u.name}</div>
+        <div class="member-card-role muted">${u.role}</div>
+        <div class="member-card-stats">
+          <div class="member-stat"><div class="member-stat-val accent-text">${assigned.length}</div><div class="member-stat-label">Assigned</div></div>
+          <div class="member-stat"><div class="member-stat-val green-text">${done}</div><div class="member-stat-label">Done</div></div>
+          <div class="member-stat"><div class="member-stat-val amber-text">${assigned.length - done}</div><div class="member-stat-label">Open</div></div>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+/* ═══════════════════════════════════════════════════
+   TASK MODAL
+═══════════════════════════════════════════════════ */
+function openTask(id) {
+  const t = state.tasks[id];
+  if (!t) return;
+  state.editingTaskId = id;
+
+  document.getElementById('modal-title').value  = t.title;
+  document.getElementById('modal-desc').value   = t.desc || '';
+  document.getElementById('modal-status').value = t.status;
+  document.getElementById('modal-due').value    = t.due || '';
+
+  document.querySelectorAll('.priority-opt').forEach(b => {
+    b.className = 'priority-opt';
+    if (b.dataset.p === t.priority) b.classList.add('selected-' + t.priority);
+  });
+
+  const assignees = t.assignees.map(uid => state.users.find(u => u.id === uid)).filter(Boolean);
+  document.getElementById('modal-assignees').innerHTML =
+    assignees.map(u => `<div class="assignee-chip"><div class="av" style="background:${u.color};color:#fff;">${u.name.charAt(0)}</div>${u.name.split(' ')[0]}</div>`).join('') +
+    `<button class="add-chip" onclick="cycleAssignee('${id}')">+ Add</button>`;
+
+  document.getElementById('modal-labels').innerHTML = t.labels.map(l =>
+    `<span class="tag tag-${labelColor(l)}">${l}</span>`).join('');
+
+  renderComments(t);
+  document.getElementById('task-modal-overlay').classList.remove('hidden');
+
+  // auto-resize title
+  const ta = document.getElementById('modal-title');
+  ta.style.height = 'auto';
+  ta.style.height = ta.scrollHeight + 'px';
+  ta.oninput = () => { ta.style.height='auto'; ta.style.height=ta.scrollHeight+'px'; saveModalTitle(); };
+}
+
+function saveModalTitle() {
+  const t = state.tasks[state.editingTaskId];
+  if (t) t.title = document.getElementById('modal-title').value;
+}
+
+function closeTaskModal(e) {
+  if (e && e.target !== document.getElementById('task-modal-overlay')) return;
+  document.getElementById('task-modal-overlay').classList.add('hidden');
+  state.editingTaskId = null;
+  renderBoard();
+  renderDashboard();
+}
+
+function updateTaskStatus() {
+  const t = state.tasks[state.editingTaskId];
+  if (t) { t.status = document.getElementById('modal-status').value; renderBoard(); }
+}
+
+function updateTaskDue() {
+  const t = state.tasks[state.editingTaskId];
+  if (t) t.due = document.getElementById('modal-due').value;
+}
+
+function setPriority(p) {
+  const t = state.tasks[state.editingTaskId];
+  if (!t) return;
+  t.priority = p;
+  document.querySelectorAll('.priority-opt').forEach(b => {
+    b.className = 'priority-opt';
+    if (b.dataset.p === p) b.classList.add('selected-' + p);
+  });
+}
+
+function cycleAssignee(taskId) {
+  const t = state.tasks[taskId];
+  if (!t) return;
+  const next = state.users.find(u => !t.assignees.includes(u.id));
+  if (next) {
+    t.assignees.push(next.id);
+    openTask(taskId);
+    toast(`${next.name} added to task`, 'info');
+    addNotification(`${state.currentUser.name} added ${next.name} to "${t.title}"`, '👤', next.color);
+  } else {
+    toast('All team members already assigned', 'warning');
+  }
+}
+
+function deleteTask() {
+  const id = state.editingTaskId;
+  if (!id) return;
+  const t = state.tasks[id];
+  delete state.tasks[id];
+  state.projects.forEach(p => { p.tasks = p.tasks.filter(tid => tid !== id); });
+  document.getElementById('task-modal-overlay').classList.add('hidden');
+  state.editingTaskId = null;
+  renderBoard();
+  renderDashboard();
+  toast(`Task deleted`, 'warning');
+}
+
+function renderComments(t) {
+  document.getElementById('comment-list').innerHTML = t.comments.map(c => {
+    const user = state.users.find(u => u.id === c.user);
+    return `
+      <div class="comment-item">
+        <div class="avatar" style="background:${user?.color||'#6c63ff'};color:#fff;width:28px;height:28px;font-size:11px;font-weight:700;">${user?.name.charAt(0)||'?'}</div>
+        <div class="comment-body">
+          <div class="comment-meta">${user?.name||'Unknown'} · ${c.time}</div>
+          <div class="comment-text">${c.text}</div>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function addComment() {
+  const input = document.getElementById('comment-input');
+  const text  = input.value.trim();
+  if (!text || !state.editingTaskId) return;
+  const t = state.tasks[state.editingTaskId];
+  const comment = { id: 'c' + Date.now(), user: state.currentUser.id, text, time: 'just now' };
+  t.comments.push(comment);
+  input.value = '';
+  renderComments(t);
+  addNotification(`${state.currentUser.name} commented on "${t.title}": "${text.slice(0,40)}${text.length>40?'…':''}"`, '💬', state.currentUser.color);
+  toast('Comment added', 'success');
+}
+
+/* ═══════════════════════════════════════════════════
+   CREATE TASK
+═══════════════════════════════════════════════════ */
+function openCreateTask(colId) {
+  const sel = document.getElementById('ct-project');
+  sel.innerHTML = state.projects.map(p => `<option value="${p.id}">${p.name}</option>`).join('');
+  if (state.activeProject) sel.value = state.activeProject;
+  if (colId) document.getElementById('ct-column').value = colId;
+  document.getElementById('create-task-overlay').classList.remove('hidden');
+  setTimeout(() => document.getElementById('ct-title').focus(), 50);
+}
+function openCreateTaskInCol(colId) { openCreateTask(colId); }
+function closeCreateTask(e) {
+  if (e && e.target !== document.getElementById('create-task-overlay')) return;
+  document.getElementById('create-task-overlay').classList.add('hidden');
+}
+function submitCreateTask() {
+  const title = document.getElementById('ct-title').value.trim();
+  if (!title) return toast('Please enter a task title', 'warning');
+  const id = 't' + Date.now();
+  const projId = document.getElementById('ct-project').value;
+  const task = {
+    id, title,
+    desc: '',
+    status:   document.getElementById('ct-column').value,
+    priority: document.getElementById('ct-priority').value,
+    project:  projId,
+    assignees: [state.currentUser.id],
+    due:      document.getElementById('ct-due').value,
+    labels:   [],
+    comments: []
+  };
+  state.tasks[id] = task;
+  const project = state.projects.find(p => p.id === projId);
+  if (project) project.tasks.push(id);
+  document.getElementById('create-task-overlay').classList.add('hidden');
+  document.getElementById('ct-title').value = '';
+  renderBoard();
+  renderDashboard();
+  addNotification(`${state.currentUser.name} created task "${title}"`, '✅', state.currentUser.color);
+  toast(`Task "${title}" created!`, 'success');
+  state.activeProject = projId;
+  showView('board');
+}
+
+/* ═══════════════════════════════════════════════════
+   CREATE PROJECT
+═══════════════════════════════════════════════════ */
+function openCreateProject() {
+  state.selectedColor = '#6c63ff';
+  document.getElementById('create-project-overlay').classList.remove('hidden');
+  setTimeout(() => document.getElementById('cp-name').focus(), 50);
+}
+function closeCreateProject(e) {
+  if (e && e.target !== document.getElementById('create-project-overlay')) return;
+  document.getElementById('create-project-overlay').classList.add('hidden');
+}
+function selectColor(c, el) {
+  state.selectedColor = c;
+  document.querySelectorAll('.color-swatch').forEach(s => s.style.border = 'none');
+  el.style.border = '2px solid #fff';
+}
+function submitCreateProject() {
+  const name = document.getElementById('cp-name').value.trim();
+  const desc = document.getElementById('cp-desc').value.trim();
+  if (!name) return toast('Please enter a project name', 'warning');
+  const icons = ['🚀','💡','⚙️','🎯','📊','🔧'];
+  const id = 'p' + Date.now();
+  state.projects.push({ id, name, desc: desc||'No description', color: state.selectedColor, icon: icons[Math.floor(Math.random()*icons.length)], tasks: [] });
+  document.getElementById('create-project-overlay').classList.add('hidden');
+  document.getElementById('cp-name').value = '';
+  document.getElementById('cp-desc').value = '';
+  state.activeProject = id;
+  renderSidebar();
+  renderProjects();
+  addNotification(`${state.currentUser.name} created project "${name}"`, '📁', state.selectedColor);
+  toast(`Project "${name}" created!`, 'success');
+  showView('projects');
+}
+
+/* ═══════════════════════════════════════════════════
+   NOTIFICATIONS
+═══════════════════════════════════════════════════ */
+function renderNotifBadge() {
+  const unread = state.notifications.filter(n => !n.read).length;
+  const badge = document.getElementById('notif-badge');
+  badge.classList.toggle('hidden', unread === 0);
+}
+
+function renderNotifPanel() {
+  document.getElementById('notif-panel-list').innerHTML = state.notifications.map(n => `
+    <div class="notif-panel-item ${n.read?'':'unread'}" onclick="readNotif('${n.id}')">
+      <div class="notif-icon" style="background:${n.color}22;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;flex-shrink:0;">${n.icon}</div>
+      <div class="notif-panel-body">
+        <div class="notif-panel-text">${n.text}</div>
+        <div class="notif-panel-time">${n.time}</div>
+      </div>
+      ${n.read ? '' : '<div class="unread-dot"></div>'}
+    </div>`).join('');
+}
+
+function toggleNotifPanel() {
+  document.getElementById('notif-panel').classList.toggle('hidden');
+}
+
+function readNotif(id) {
+  const n = state.notifications.find(n => n.id === id);
+  if (n) n.read = true;
+  renderNotifBadge();
+  renderNotifPanel();
+}
+
+function markAllRead() {
+  state.notifications.forEach(n => n.read = true);
+  renderNotifBadge();
+  renderNotifPanel();
+}
+
+function addNotification(text, icon, color) {
+  state.notifications.unshift({ id:'n'+Date.now(), text, time:'just now', read:false, icon, color });
+  renderNotifBadge();
+  renderNotifPanel();
+}
+
+/* ═══════════════════════════════════════════════════
+   SIMULATED WEBSOCKET / REAL-TIME UPDATES
+═══════════════════════════════════════════════════ */
+function startSimulatedWebSocket() {
+  const events = [
+    () => { addNotification('Marco Ruiz is viewing the board', '👁', '#3dd68c'); },
+    () => {
+      const t = Object.values(state.tasks)[Math.floor(Math.random()*Object.values(state.tasks).length)];
+      if (!t) return;
+      const statuses = ['inprogress','review','done'];
+      const newStatus = statuses[Math.floor(Math.random()*statuses.length)];
+      const user = state.users[Math.floor(Math.random()*state.users.length)];
+      const col = state.columns.find(c => c.id === newStatus);
+      if (t.status !== 'done' && newStatus !== t.status) {
+        addNotification(`${user.name} moved "${t.title.slice(0,30)}…" to ${col?.label}`, '🔀', user.color);
+        toast(`Live update: ${user.name} updated a task`, 'info');
+      }
+    },
+    () => {
+      const user = state.users[Math.floor(Math.random()*state.users.length)];
+      if (user.id !== state.currentUser?.id) {
+        addNotification(`${user.name} joined the workspace`, '👋', user.color);
+      }
+    },
+  ];
+  setInterval(() => {
+    if (Math.random() > 0.6) {
+      events[Math.floor(Math.random()*events.length)]();
+    }
+  }, 12000);
+}
+
+/* ═══════════════════════════════════════════════════
+   TOAST
+═══════════════════════════════════════════════════ */
+function toast(msg, type='info') {
+  const icons = { success:'✓', info:'ℹ', warning:'⚠' };
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  el.innerHTML = `<span>${icons[type]||'•'}</span> ${msg}`;
+  document.getElementById('toast-container').appendChild(el);
+  setTimeout(() => el.remove(), 3500);
+}
+
+/* ═══════════════════════════════════════════════════
+   HELPERS
+═══════════════════════════════════════════════════ */
+function priorityTag(p) { return { low:'green', med:'amber', high:'red' }[p] || 'purple'; }
+function labelColor(l) {
+  const map = { design:'purple', ux:'blue', frontend:'blue', backend:'green', bug:'red', api:'purple', auth:'amber', seo:'green', a11y:'amber', qa:'amber', devops:'blue', mobile:'blue', security:'red' };
+  return map[l] || 'purple';
+}
+function formatDate(d) {
+  if (!d) return '';
+  const date = new Date(d);
+  return date.toLocaleDateString('en-US', { month:'short', day:'numeric' });
+}
+
+// Close notif panel on outside click
+document.addEventListener('click', e => {
+  const panel = document.getElementById('notif-panel');
+  const btn   = document.querySelector('.notif-btn');
+  if (!panel.classList.contains('hidden') && !panel.contains(e.target) && !btn?.contains(e.target)) {
+    panel.classList.add('hidden');
+  }
+});
+</script>
+</body>
+</html>
